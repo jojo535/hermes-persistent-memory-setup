@@ -1,0 +1,14 @@
+# Hermes Persistent Memory Setup - Requirements
+# Core dependencies (stdlib only for main modules)
+
+# Optional dependencies for enhanced features
+pyyaml>=6.0          # For boot_sequence YAML parsing (agent.md, soul.md)
+ruff>=0.1.0          # Linting (dev only)
+pytest>=7.0          # Testing (dev only)
+
+# Windows service support (optional)
+# pywin32>=306       # Uncomment if using Windows service installation
+
+# For vector search extension (future)
+# sqlite-vss>=0.1    # Vector search in SQLite
+# faiss-cpu>=1.7     # FAISS for semantic search

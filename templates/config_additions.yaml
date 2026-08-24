@@ -1,0 +1,100 @@
+# =============================================================================
+# Hermes Persistent Memory Setup - Config Additions
+# Add these sections to your $HERMES_HOME/config.yaml
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# AGENT BOOT SEQUENCE & SHUTDOWN HOOKS
+# -----------------------------------------------------------------------------
+agent:
+  # This runs BEFORE any conversation starts - RESTORES ALL MEMORY
+  # MUST be the first thing called in every session
+  boot_sequence: "python -m hermes_persistent_memory_setup.scripts.boot_sequence"
+
+  # Emergency persist on gateway shutdown/SIGTERM
+  shutdown_hook: "python -m hermes_persistent_memory_setup.scripts.jerry_memory emergency_persist"
+
+  # Context monitor - checks token usage each turn
+  context_monitor:
+    enabled: true
+    threshold: 0.70          # Trigger at 70% context
+    action: "persist"        # Call persist_now() when threshold reached
+
+# -----------------------------------------------------------------------------
+# MEMORY PROVIDER CONFIGURATION
+# -----------------------------------------------------------------------------
+memory:
+  # Use our SQLite persistent memory provider
+  provider: "sqlite_persistent"
+  
+  # Database path (matches PERSISTENT_MEMORY_DB in .env)
+  persistent_db: "$HERMES_HOME/jerry_memory.db"
+  
+  # Memory limits (optional)
+  # max_facts: 10000
+  # max_conversations: 50000
+  # max_sessions: 1000
+
+# -----------------------------------------------------------------------------
+# CRON JOBS FOR MEMORY MAINTENANCE
+# -----------------------------------------------------------------------------
+cron:
+  jobs:
+    # Health check every 5 minutes
+    - name: "memory-health-check"
+      schedule: "*/5 * * * *"  # Every 5 minutes
+      prompt: |
+        Check persistent memory daemon health:
+        1. Verify capture daemon is running (port 8765)
+        2. Check database is accessible and not locked
+        3. Verify recent captures are being written
+        4. If daemon down, restart it
+        Report status and any issues found.
+      skills: ["hermes-persistent-memory-setup"]
+      enabled_toolsets: ["terminal", "web"]
+    
+    # Daily backup at 3 AM
+    - name: "memory-daily-backup"
+      schedule: "0 3 * * *"  # Daily at 3 AM
+      prompt: |
+        Create a compressed backup of the persistent memory database:
+        1. Call jerry_memory.export_memory() to $HERMES_HOME/backups/memory_YYYYMMDD.json.gz
+        2. Verify backup integrity
+        3. Clean up backups older than 30 days
+        Report backup status.
+      skills: ["hermes-persistent-memory-setup"]
+      enabled_toolsets: ["terminal"]
+      deliver: "local"
+    
+    # Weekly vacuum/reindex (Sunday 4 AM)
+    - name: "memory-weekly-maintenance"
+      schedule: "0 4 * * 0"  # Sunday 4 AM
+      prompt: |
+        Perform weekly database maintenance:
+        1. Run VACUUM on jerry_memory.db
+        2. Rebuild FTS5 index: jerry_memory.rebuild_fts()
+        3. Analyze query planner: ANALYZE
+        4. Report database stats before/after
+      skills: ["hermes-persistent-memory-setup"]
+      enabled_toolsets: ["terminal"]
+      deliver: "local"
+
+# -----------------------------------------------------------------------------
+# TOOLSET ENABLEMENT (ensure these are enabled)
+# -----------------------------------------------------------------------------
+# These should already be enabled, but verify:
+# toolsets:
+#   - memory
+#   - cron
+#   - terminal
+#   - file
+#   - web
+
+# -----------------------------------------------------------------------------
+# OPTIONAL: AUXILIARY MODEL FOR MEMORY SUMMARIZATION
+# -----------------------------------------------------------------------------
+# auxiliary:
+#   summarization:
+#     provider: "openrouter"
+#     model: "deepseek/deepseek-chat"
+#     # Used for compressing old conversations
